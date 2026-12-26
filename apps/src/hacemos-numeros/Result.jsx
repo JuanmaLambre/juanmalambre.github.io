@@ -21,12 +21,6 @@ function Person({ person, showBreakdown }) {
 }
 
 function Transfers({ bill }) {
-  if (bill.unpaid !== 0) {
-    return (
-      <p className="text-sm text-muted">Cuando los pagos cubran el total, acá aparece quién le pasa plata a quién.</p>
-    );
-  }
-
   const transfers = settleDebts(bill.balances);
   if (transfers.length === 0)
     return <p className="text-sm text-muted">Cada uno pagó lo suyo: nadie le debe a nadie.</p>;

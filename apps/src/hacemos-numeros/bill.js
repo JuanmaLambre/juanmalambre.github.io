@@ -14,15 +14,17 @@ const sharersOf = (extra, ids) => {
   return sharers.length > 0 ? sharers : ids;
 };
 
-// `total` and every amount in `payments` and `extras` are in cents. What is not
-// a group expense is the common part, split evenly between everybody. Returns
-// null when there is nothing to split yet.
-export function computeBill({ participants, total, payments, extras }) {
-  if (participants.length === 0 || !total) return null;
-
+// Every amount in `payments` and `extras` is in cents. The total of the bill
+// is what was paid between everybody. What is not a group expense is the common
+// part, split evenly between everybody. Returns null when there is nothing to
+// split yet.
+export function computeBill({ participants, payments, extras }) {
   const ids = participants.map((participant) => participant.id);
+  const total = ids.reduce((sum, id) => sum + (payments[id] ?? 0), 0);
+  if (total === 0) return null;
+
   const extrasTotal = extras.reduce((sum, extra) => sum + extra.amount, 0);
-  if (extrasTotal > total) return { error: "Los gastos grupales suman más que el total." };
+  if (extrasTotal > total) return { error: "Los gastos grupales suman más que lo que se pagó." };
 
   const common = total - extrasTotal;
   const owes = splitEvenly(common, ids);
@@ -35,7 +37,6 @@ export function computeBill({ participants, total, payments, extras }) {
     }
   }
 
-  const paid = ids.reduce((sum, id) => sum + (payments[id] ?? 0), 0);
   const people = participants.map((participant) => ({
     participant,
     owes: owes.get(participant.id),
@@ -44,11 +45,9 @@ export function computeBill({ participants, total, payments, extras }) {
   }));
 
   return {
+    total,
     common,
     people,
-    // Positive: somebody still has to say who paid that much. Negative: the
-    // payments go over the total.
-    unpaid: total - paid,
     balances: people.map((person) => ({ participant: person.participant, balance: person.paid - person.owes })),
   };
 }

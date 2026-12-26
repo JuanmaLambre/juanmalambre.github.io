@@ -7,7 +7,7 @@ const people = participants("Ana", "Beto", "Caro");
 
 const extra = (name, amount, participantIds) => ({ id: name, name, amount, participantIds });
 
-const bill = (total, payments = {}, extras = []) => computeBill({ participants: people, total, payments, extras });
+const bill = (payments = {}, extras = []) => computeBill({ participants: people, payments, extras });
 
 const owesOf = (result, id) => result.people.find((person) => person.participant.id === id).owes;
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -26,13 +26,22 @@ test("splitEvenly sin nadie no reparte nada", () => {
   assert.equal(splitEvenly(1000, []).size, 0);
 });
 
-test("sin participantes o sin total todavia no hay cuenta", () => {
-  assert.equal(computeBill({ participants: [], total: 1000, payments: {}, extras: [] }), null);
-  assert.equal(bill(null), null);
+test("sin participantes o sin pagos todavia no hay cuenta", () => {
+  assert.equal(computeBill({ participants: [], payments: { ana: 1000 }, extras: [] }), null);
+  assert.equal(bill(), null);
+  assert.equal(bill({ ana: 0 }), null);
+});
+
+test("el total es la suma de los pagos", () => {
+  assert.equal(bill({ ana: 5000, beto: 4000 }).total, 9000);
+});
+
+test("el pago de alguien que ya no participa no cuenta", () => {
+  assert.equal(bill({ ana: 5000, dani: 4000 }).total, 5000);
 });
 
 test("sin gastos grupales el total se divide en partes iguales", () => {
-  const result = bill(9000);
+  const result = bill({ ana: 9000 });
   assert.deepEqual(
     people.map((person) => owesOf(result, person.id)),
     [3000, 3000, 3000],
@@ -42,7 +51,7 @@ test("sin gastos grupales el total se divide en partes iguales", () => {
 
 test("un gasto grupal lo pagan solo los que participan", () => {
   // 100 mil de cuenta, 30 mil de cervezas entre Ana y Beto.
-  const result = bill(10000000, {}, [extra("Cervezas", 3000000, ["ana", "beto"])]);
+  const result = bill({ ana: 10000000 }, [extra("Cervezas", 3000000, ["ana", "beto"])]);
   assert.equal(result.common, 7000000);
   assert.equal(owesOf(result, "ana"), 2333334 + 1500000);
   assert.equal(owesOf(result, "beto"), 2333333 + 1500000);
@@ -51,7 +60,7 @@ test("un gasto grupal lo pagan solo los que participan", () => {
 });
 
 test("el desglose muestra la parte comun y cada gasto grupal", () => {
-  const result = bill(9000, {}, [extra("Vino", 2000, ["ana"])]);
+  const result = bill({ ana: 9000 }, [extra("Vino", 2000, ["ana"])]);
   const ana = result.people.find((person) => person.participant.id === "ana");
   const caro = result.people.find((person) => person.participant.id === "caro");
   assert.deepEqual(ana.breakdown, [
@@ -62,34 +71,27 @@ test("el desglose muestra la parte comun y cada gasto grupal", () => {
 });
 
 test("un gasto grupal puede ser todo el total", () => {
-  const result = bill(6000, {}, [extra("Todo", 6000, ["ana", "beto"])]);
+  const result = bill({ ana: 6000 }, [extra("Todo", 6000, ["ana", "beto"])]);
   assert.equal(result.common, 0);
   assert.equal(owesOf(result, "caro"), 0);
   assert.deepEqual(result.people.find((person) => person.participant.id === "caro").breakdown, []);
 });
 
-test("los gastos grupales no pueden pasarse del total", () => {
-  const result = bill(5000, {}, [extra("Cervezas", 3000, ["ana"]), extra("Postre", 2001, ["beto"])]);
+test("los gastos grupales no pueden pasarse de lo pagado", () => {
+  const result = bill({ ana: 5000 }, [extra("Cervezas", 3000, ["ana"]), extra("Postre", 2001, ["beto"])]);
   assert.ok(result.error);
 });
 
 test("un gasto grupal sin participantes vigentes lo pagan todos", () => {
-  const result = bill(9000, {}, [extra("Picada", 3000, ["dani"])]);
+  const result = bill({ beto: 9000 }, [extra("Picada", 3000, ["dani"])]);
   assert.deepEqual(
     people.map((person) => owesOf(result, person.id)),
     [3000, 3000, 3000],
   );
 });
 
-test("unpaid avisa cuanto falta o sobra de los pagos", () => {
-  assert.equal(bill(9000).unpaid, 9000);
-  assert.equal(bill(9000, { ana: 5000 }).unpaid, 4000);
-  assert.equal(bill(9000, { ana: 5000, beto: 4000 }).unpaid, 0);
-  assert.equal(bill(9000, { ana: 10000 }).unpaid, -1000);
-});
-
 test("el que paga todo queda acreedor por lo que no consumio", () => {
-  const result = bill(9000, { ana: 9000 });
+  const result = bill({ ana: 9000 });
   assert.deepEqual(
     settleDebts(result.balances).map((transfer) => [transfer.from.name, transfer.to.name, transfer.amount]),
     [
@@ -100,12 +102,12 @@ test("el que paga todo queda acreedor por lo que no consumio", () => {
 });
 
 test("si cada uno pago lo suyo no hay transferencias", () => {
-  const result = bill(9000, { ana: 3000, beto: 3000, caro: 3000 });
+  const result = bill({ ana: 3000, beto: 3000, caro: 3000 });
   assert.deepEqual(settleDebts(result.balances), []);
 });
 
 test("una deuda se puede partir entre dos acreedores", () => {
-  const result = bill(9000, { ana: 4500, beto: 4500 }, [extra("Todo", 9000, ["caro"])]);
+  const result = bill({ ana: 4500, beto: 4500 }, [extra("Todo", 9000, ["caro"])]);
   const transfers = settleDebts(result.balances);
   assert.equal(transfers.length, 2);
   assert.ok(transfers.every((transfer) => transfer.from.name === "Caro"));
@@ -137,7 +139,7 @@ test("cualquier cuenta al azar queda a mano despues de las transferencias", () =
       return extra(`Extra ${i}`, amount, sharers);
     });
 
-    // Los pagos cubren exactamente el total, repartidos al azar.
+    // Los pagos suman el total, repartidos al azar.
     const payments = {};
     let unpaid = total;
     for (const person of group.slice(0, -1)) {
@@ -147,9 +149,9 @@ test("cualquier cuenta al azar queda a mano despues de las transferencias", () =
     }
     payments[group.at(-1).id] = (payments[group.at(-1).id] ?? 0) + unpaid;
 
-    const result = computeBill({ participants: group, total, payments, extras });
+    const result = computeBill({ participants: group, payments, extras });
     assert.equal(sum(result.people.map((person) => person.owes)), total, `${context}: no reparte el total`);
-    assert.equal(result.unpaid, 0, context);
+    assert.equal(result.total, total, context);
     for (const person of result.people) {
       assert.equal(sum(person.breakdown.map((part) => part.amount)), person.owes, `${context}: desglose`);
     }

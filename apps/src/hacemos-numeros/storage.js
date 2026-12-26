@@ -1,6 +1,6 @@
-// The whole bill is one localStorage entry. The total and the payments are kept
-// as typed, so a half-typed "1.234," survives a reload; they are parsed when
-// the bill is computed.
+// The whole bill is one localStorage entry. The payments are kept as typed, so
+// a half-typed "1.234," survives a reload; they are parsed when the bill is
+// computed.
 const STORAGE_KEY = "hacemos-numeros";
 const STORAGE_VERSION = 1;
 
@@ -9,7 +9,6 @@ export const createId = () => crypto.randomUUID();
 export const createState = (participants = []) => ({
   version: STORAGE_VERSION,
   participants,
-  total: "",
   payments: {},
   extras: [],
 });

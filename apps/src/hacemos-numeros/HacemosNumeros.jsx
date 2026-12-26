@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AmountInput } from "./AmountInput";
 import { Layout } from "../shared/Layout";
 import { computeBill } from "./bill";
 import { Extras } from "./Extras";
@@ -8,7 +7,6 @@ import { Participants } from "./Participants";
 import { Payments } from "./Payments";
 import { Result } from "./Result";
 import { createId, createState, loadState, saveState } from "./storage";
-import { INPUT } from "./ui";
 
 function Step({ number, title, hint, children }) {
   return (
@@ -22,8 +20,8 @@ function Step({ number, title, hint, children }) {
   );
 }
 
-// Payments left empty or mistyped count as zero: the status under the list
-// keeps saying how much is missing until they are fixed.
+// Payments left empty or mistyped count as zero: the total under the list
+// shows what is being counted.
 const parsePayments = (payments) =>
   Object.fromEntries(Object.entries(payments).map(([id, value]) => [id, parseMoney(value) ?? 0]));
 
@@ -34,11 +32,8 @@ export function HacemosNumeros() {
 
   const update = (change) => setState((current) => ({ ...current, ...change(current) }));
 
-  const total = parseMoney(state.total);
-  const totalInvalid = state.total.trim() !== "" && total === null;
   const bill = computeBill({
     participants: state.participants,
-    total,
     payments: parsePayments(state.payments),
     extras: state.extras,
   });
@@ -73,7 +68,7 @@ export function HacemosNumeros() {
   };
 
   const startOver = () => {
-    if (!window.confirm("¿Empezar una cuenta nueva? Se borran el total, los pagos y los gastos grupales.")) return;
+    if (!window.confirm("¿Empezar una cuenta nueva? Se borran los pagos y los gastos grupales.")) return;
     const keepPeople = window.confirm("¿Mantener a los mismos participantes?");
     setState(createState(keepPeople ? state.participants : []));
   };
@@ -94,35 +89,19 @@ export function HacemosNumeros() {
         </Step>
 
         {hasPeople && (
-          <Step number={2} title="Total de la cuenta">
-            <AmountInput
-              className={`${INPUT} ${totalInvalid ? "border-rose-400" : ""}`}
-              aria-label="Total de la cuenta"
-              value={state.total}
-              onChange={(total) => update(() => ({ total }))}
-            />
-            {totalInvalid && (
-              <p className="mt-2 text-xs text-rose-400">El total tiene que ser un número mayor a cero.</p>
-            )}
-          </Step>
-        )}
-
-        {hasPeople && (
-          <Step number={3} title="Quiénes pagaron">
+          <Step number={2} title="Quiénes pagaron">
             <Payments
               participants={state.participants}
               payments={state.payments}
-              total={total}
-              unpaid={bill && !bill.error ? bill.unpaid : null}
+              total={bill?.total ?? null}
               onChange={(id, value) => update((current) => ({ payments: { ...current.payments, [id]: value } }))}
-              onPaidAll={(id, value) => update(() => ({ payments: { [id]: value } }))}
             />
           </Step>
         )}
 
         {hasPeople && (
           <Step
-            number={4}
+            number={3}
             title="Gastos grupales"
             hint="Lo que se reparte sólo entre algunos. El resto del total se divide en partes iguales."
           >
