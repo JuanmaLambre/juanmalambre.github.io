@@ -1,11 +1,19 @@
-// Splits an amount in equal parts without losing cents: the leftover cents go
-// to the first ones, so $100 between 3 is 33,34 / 33,33 / 33,33.
-export function splitEvenly(amount, ids) {
-  if (ids.length === 0) return new Map();
-  const base = Math.floor(amount / ids.length);
-  let leftover = amount - base * ids.length;
-  return new Map(ids.map((id) => [id, base + (leftover-- > 0 ? 1 : 0)]));
+import { formatMoney } from "./money.js";
+
+// Splits an amount without losing cents, each id taking as many parts as
+// `sharesOf` says: the leftover cents go to the first ones, so $100 between 3
+// is 33,34 / 33,33 / 33,33.
+export function splitByShares(amount, ids, sharesOf = () => 1) {
+  const totalShares = ids.reduce((sum, id) => sum + sharesOf(id), 0);
+  if (totalShares === 0) return new Map();
+  const parts = ids.map((id) => Math.floor((amount * sharesOf(id)) / totalShares));
+  let leftover = amount - parts.reduce((sum, part) => sum + part, 0);
+  return new Map(ids.map((id, i) => [id, parts[i] + (leftover-- > 0 ? 1 : 0)]));
 }
+
+// Somebody can stand for several people who are not in the list (their family,
+// say): they take that many parts of whatever they share.
+export const countOf = (participant) => participant.count ?? 1;
 
 // A group expense whose participants were all removed falls back to everyone:
 // its amount is still part of the total and somebody has to pay for it.
@@ -16,10 +24,12 @@ const sharersOf = (extra, ids) => {
 
 // Every amount in `payments` and `extras` is in cents. The total of the bill
 // is what was paid between everybody. What is not a group expense is the common
-// part, split evenly between everybody. Returns null when there is nothing to
+// part, split between everybody by how many people each one counts for. Returns null when there is nothing to
 // split yet.
 export function computeBill({ participants, payments, extras }) {
   const ids = participants.map((participant) => participant.id);
+  const counts = new Map(participants.map((participant) => [participant.id, countOf(participant)]));
+  const sharesOf = (id) => counts.get(id);
   const total = ids.reduce((sum, id) => sum + (payments[id] ?? 0), 0);
   if (total === 0) return null;
 
@@ -27,11 +37,11 @@ export function computeBill({ participants, payments, extras }) {
   if (extrasTotal > total) return { error: "Los gastos grupales suman más que lo que se pagó." };
 
   const common = total - extrasTotal;
-  const owes = splitEvenly(common, ids);
+  const owes = splitByShares(common, ids, sharesOf);
   const breakdown = new Map(ids.map((id) => [id, [{ name: "Parte común", amount: owes.get(id) }]]));
 
   for (const extra of extras) {
-    for (const [id, amount] of splitEvenly(extra.amount, sharersOf(extra, ids))) {
+    for (const [id, amount] of splitByShares(extra.amount, sharersOf(extra, ids), sharesOf)) {
       owes.set(id, owes.get(id) + amount);
       breakdown.get(id).push({ name: extra.name, amount });
     }
@@ -79,3 +89,7 @@ export function settleDebts(balances) {
   }
   return transfers;
 }
+
+// The transfers as plain text, one per line, to paste in a chat.
+export const transfersText = (transfers) =>
+  transfers.map((transfer) => `${transfer.from.name} → ${transfer.to.name}: ${formatMoney(transfer.amount)}`).join("\n");

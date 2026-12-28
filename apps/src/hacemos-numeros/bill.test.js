@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeBill, settleDebts, splitEvenly } from "./bill.js";
+import { computeBill, settleDebts, splitByShares, transfersText } from "./bill.js";
 
 const participants = (...names) => names.map((name) => ({ id: name.toLowerCase(), name }));
 const people = participants("Ana", "Beto", "Caro");
@@ -12,18 +12,40 @@ const bill = (payments = {}, extras = []) => computeBill({ participants: people,
 const owesOf = (result, id) => result.people.find((person) => person.participant.id === id).owes;
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 
-test("splitEvenly reparte sin perder centavos", () => {
-  assert.deepEqual([...splitEvenly(10000, ["a", "b", "c"]).values()], [3334, 3333, 3333]);
+test("splitByShares reparte sin perder centavos", () => {
+  assert.deepEqual([...splitByShares(10000, ["a", "b", "c"]).values()], [3334, 3333, 3333]);
   for (const amount of [1, 2, 100, 101, 999, 123457, 99999999]) {
     for (let count = 1; count <= 7; count++) {
       const ids = Array.from({ length: count }, (unused, i) => String(i));
-      assert.equal(sum([...splitEvenly(amount, ids).values()]), amount, `${amount} entre ${count}`);
+      assert.equal(sum([...splitByShares(amount, ids).values()]), amount, `${amount} entre ${count}`);
+      const uneven = sum([...splitByShares(amount, ids, (id) => Number(id) + 1).values()]);
+      assert.equal(uneven, amount, `${amount} entre ${count} con partes distintas`);
     }
   }
 });
 
-test("splitEvenly sin nadie no reparte nada", () => {
-  assert.equal(splitEvenly(1000, []).size, 0);
+test("splitByShares sin nadie no reparte nada", () => {
+  assert.equal(splitByShares(1000, []).size, 0);
+});
+
+test("splitByShares da a cada uno tantas partes como le tocan", () => {
+  const shares = { a: 2, b: 1, c: 1 };
+  assert.deepEqual([...splitByShares(10000, ["a", "b", "c"], (id) => shares[id]).values()], [5000, 2500, 2500]);
+  assert.deepEqual([...splitByShares(10000, ["a", "b"], (id) => shares[id]).values()], [6667, 3333]);
+});
+
+test("quien cuenta por varios paga esa cantidad de partes", () => {
+  // Beto viene con dos mas: la cuenta se divide entre 5.
+  const family = [people[0], { ...people[1], count: 3 }, people[2]];
+  const result = computeBill({
+    participants: family,
+    payments: { ana: 10000000 },
+    extras: [extra("Postre", 2000000, ["beto", "caro"])],
+  });
+  assert.equal(owesOf(result, "ana"), 1600000);
+  assert.equal(owesOf(result, "beto"), 4800000 + 1500000);
+  assert.equal(owesOf(result, "caro"), 1600000 + 500000);
+  assert.equal(sum(result.people.map((person) => person.owes)), 10000000);
 });
 
 test("sin participantes o sin pagos todavia no hay cuenta", () => {
@@ -165,4 +187,13 @@ test("cualquier cuenta al azar queda a mano despues de las transferencias", () =
     }
     for (const [id, balance] of settled) assert.equal(balance, 0, `${context}: ${id} quedo en ${balance}`);
   }
+});
+
+test("las transferencias en texto van una por linea", () => {
+  const [ana, beto, caro] = people;
+  const transfers = [
+    { from: beto, to: ana, amount: 1250000 },
+    { from: caro, to: ana, amount: 333350 },
+  ];
+  assert.equal(transfersText(transfers), "Beto → Ana: $ 12.500\nCaro → Ana: $ 3.333,50");
 });

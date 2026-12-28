@@ -40,10 +40,10 @@ export function HacemosNumeros() {
 
   const participants = {
     onAdd: (name) => update((current) => ({ participants: [...current.participants, { id: createId(), name }] })),
-    onRename: (id, name) =>
+    onChange: (id, change) =>
       update((current) => ({
         participants: current.participants.map((participant) =>
-          participant.id === id ? { ...participant, name } : participant,
+          participant.id === id ? { ...participant, ...change } : participant,
         ),
       })),
     // Removing someone also takes them out of what they paid and of every group expense.
@@ -84,7 +84,11 @@ export function HacemosNumeros() {
       </div>
 
       <div className="space-y-10">
-        <Step number={1} title="Participantes">
+        <Step
+          number={1}
+          title="Participantes"
+          hint={hasPeople ? "Con + alguien cuenta también por otros que no están en la lista: su pareja, sus hijos…" : null}
+        >
           <Participants participants={state.participants} {...participants} />
         </Step>
 
