@@ -28,6 +28,9 @@ export default defineConfig({
   build: {
     write: false,
     modulePreload: false,
-    rollupOptions: { input: resolve(root, process.env.PAGE ?? "", "index.html") },
+    rollupOptions: {
+      input: resolve(root, process.env.PAGE ?? "", "index.html"),
+      output: { entryFileNames: "assets/[name].js", assetFileNames: "assets/[name][extname]" },
+    },
   },
 });

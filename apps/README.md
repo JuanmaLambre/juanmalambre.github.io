@@ -21,6 +21,15 @@ The home page is a regular build: `index.html` plus its files in `assets/`.
 Import workers with `?worker&inline` (`import MyWorker from "./worker.js?worker&inline"`):
 `new Worker(new URL(...))` would load a separate file, which browsers refuse from `file://`.
 
+## Deployment
+
+```sh
+yarn build
+git add -A ./*/index.html ./assets/index.* ./index.html
+git commit -a
+git push
+```
+
 ## Adding an app
 
 1. Create `src/my-app/` with an `index.html` (copy an existing one and change the
