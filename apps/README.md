@@ -45,6 +45,7 @@ with an `index.html` as a page, and the build emits `/apps/my-app/index.html`.
 src/
   index.html, main.jsx, Home.jsx   → /apps/
   candado/                         → /apps/candado/ (adivinar un número con pistas)
+  cinco-letras/                    → /apps/cinco-letras/ (adivinar una palabra; lista en palabras.json)
   codigo-secreto/                  → /apps/codigo-secreto/
   hacemos-numeros/                 → /apps/hacemos-numeros/ (dividir la cuenta, en localStorage)
   truco/                           → /apps/truco/ (anotador, puntos en localStorage)

@@ -25,6 +25,12 @@ export const apps = [
     description: "Deducí el número secreto a partir de pistas. Partidas nuevas siempre, con solución única.",
     emoji: "🔐",
   },
+  {
+    slug: "cinco-letras",
+    title: "Cinco letras",
+    description: "Adiviná la palabra de cinco letras en seis intentos.",
+    emoji: "🔤",
+  },
 ];
 
 export const appUrl = (slug) => `${import.meta.env.BASE_URL}${slug}/`;
